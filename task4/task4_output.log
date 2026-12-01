@@ -1,0 +1,47 @@
+[*] Loaded 162 runnable repositories from ../RUNNABLE.md.
+[*] Discovered 944 async/Promise target functions (1 per qualifying .ts file).
+
+[*] Progress: 25/944 (Failed: 22, Passed: 3)
+[*] Progress: 50/944 (Failed: 43, Passed: 7)
+[*] Progress: 75/944 (Failed: 64, Passed: 11)
+[*] Progress: 100/944 (Failed: 87, Passed: 13)
+[*] Progress: 125/944 (Failed: 106, Passed: 19)
+[*] Progress: 150/944 (Failed: 127, Passed: 23)
+[*] Progress: 175/944 (Failed: 152, Passed: 23)
+[*] Progress: 200/944 (Failed: 174, Passed: 26)
+[*] Progress: 225/944 (Failed: 198, Passed: 27)
+[*] Progress: 250/944 (Failed: 220, Passed: 30)
+[*] Progress: 275/944 (Failed: 242, Passed: 33)
+[*] Progress: 300/944 (Failed: 263, Passed: 37)
+[*] Progress: 325/944 (Failed: 283, Passed: 42)
+[*] Progress: 350/944 (Failed: 304, Passed: 46)
+[*] Progress: 375/944 (Failed: 326, Passed: 49)
+[*] Progress: 400/944 (Failed: 351, Passed: 49)
+[*] Progress: 425/944 (Failed: 375, Passed: 50)
+[*] Progress: 450/944 (Failed: 398, Passed: 52)
+[*] Progress: 475/944 (Failed: 421, Passed: 54)
+[*] Progress: 500/944 (Failed: 444, Passed: 56)
+[*] Progress: 525/944 (Failed: 462, Passed: 63)
+[*] Progress: 550/944 (Failed: 484, Passed: 66)
+[*] Progress: 575/944 (Failed: 509, Passed: 66)
+[*] Progress: 600/944 (Failed: 527, Passed: 73)
+[*] Progress: 625/944 (Failed: 551, Passed: 74)
+[*] Progress: 650/944 (Failed: 576, Passed: 74)
+[*] Progress: 675/944 (Failed: 599, Passed: 76)
+[*] Progress: 700/944 (Failed: 616, Passed: 84)
+[*] Progress: 725/944 (Failed: 631, Passed: 94)
+[*] Progress: 750/944 (Failed: 650, Passed: 100)
+[*] Progress: 775/944 (Failed: 668, Passed: 107)
+[*] Progress: 800/944 (Failed: 691, Passed: 109)
+[*] Progress: 825/944 (Failed: 714, Passed: 111)
+[*] Progress: 850/944 (Failed: 738, Passed: 112)
+[*] Progress: 875/944 (Failed: 759, Passed: 116)
+[*] Progress: 900/944 (Failed: 779, Passed: 121)
+[*] Progress: 925/944 (Failed: 804, Passed: 121)
+[*] Progress: 944/944 (Failed: 821, Passed: 123)
+
+====================================================
+Task-4 Complete: 944 async functions tested
+Found=Yes: 821 | Found=No: 123
+CSV Output: /home/boss/school/COMP6710/research/task4_race_defects.csv
+====================================================
