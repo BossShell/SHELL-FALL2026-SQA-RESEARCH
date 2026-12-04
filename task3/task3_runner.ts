@@ -329,7 +329,7 @@ function main() {
         .join(' | ');
   
       errorMessage = cleanErr || `Process terminated early (exit code ${child.status})`;
-      failureCategory = classifyError(errorMessage);
+      failureCategory = 'Runtime Error';
     }
 
     const rowsToAppend: string[] = [];
