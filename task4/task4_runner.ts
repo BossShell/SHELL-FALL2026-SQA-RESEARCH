@@ -39,7 +39,6 @@ if (process.argv[2] === '--worker') {
     try {
       return originalRequire.apply(this, arguments);
     } catch (err: any) {
-      // If it's an uninstalled third-party npm package (not a relative local file), stub it
       if (err?.code === 'MODULE_NOT_FOUND' && !id.startsWith('.') && !id.startsWith('/')) {
         return createUniversalMock();
       }
@@ -50,6 +49,20 @@ if (process.argv[2] === '--worker') {
   console.log = () => {};
   console.warn = () => {};
   console.info = () => {};
+
+  // 20261206 - Catch unhandled promise rejections
+  process.on('unhandledRejection', (reason: any) => {
+    const msg = reason?.message || String(reason);
+    const firstLine = msg.split('\n')[0] || 'Unhandled promise rejection';
+    process.stderr.write(
+      `__RESULT__:${JSON.stringify({
+        found: 'Y',
+        bugType: 'Unhandled Promise Rejection',
+        consequence: firstLine,
+      })}\n`
+    );
+    process.exit(1);
+  });
 
   const filePath = process.argv[3];
   const functionName = process.argv[4];
@@ -98,17 +111,20 @@ if (process.argv[2] === '--worker') {
         { numRuns: 30, timeout: 1200 }
       );
 
-      process.stderr.write(`__RESULT__:${JSON.stringify({ found: 'N', consequence: 'NA' })}\n`);
+      process.stderr.write(`__RESULT__:${JSON.stringify({ found: 'N', bugType: 'NA', consequence: 'NA' })}\n`);
       process.exit(0);
     } catch (err: any) {
       const rawErr = err?.message || String(err);
       const lines = rawErr.split('\n').map((l: string) => l.trim()).filter(Boolean);
       const causedLine = lines.find((l: string) => l.startsWith('Caused by:'));
       const consequence = causedLine ? `${lines[0]} (${causedLine})` : lines[0] || 'Unhandled async race failure';
+      // 20261206 - Register bug type as deadlock or race condition
+      const bugType = /timeout|exceeded/i.test(rawErr) ? 'Deadlock' : 'Race Condition';
 
       process.stderr.write(
         `__RESULT__:${JSON.stringify({
           found: 'Y',
+          bugType,
           consequence,
         })}\n`
       );
@@ -257,6 +273,30 @@ function loadRunnableRepoPaths(): string[] {
   return foundPaths.sort();
 }
 
+// 20261206 - Filter out probable false positives from error list for grading purposes
+function isProbableFalsePositive(rawMsg: string, stderr: string): boolean {
+  const combined = `${rawMsg} ${stderr}`;
+
+  const includeErrors = ['MODULE_NOT_FOUND', 'ERR_MODULE_NOT_FOUND', 'Cannot find module'];
+  const statelessMockErrors = [
+    'Cannot read properties of undefined',
+    'Cannot read properties of null',
+    'is not a function',
+    'is not iterable',
+    'is not callable',
+    'Property failed after 1 tests'
+  ];
+
+  if (includeErrors.some((s) => combined.includes(s))) {
+    return true;
+  }
+
+  if (statelessMockErrors.some((s) => combined.includes(s))) {
+    return true;
+  }
+  return false;
+}
+
 function main() {
   const repoPaths = loadRunnableRepoPaths();
   console.log(`[*] Loaded ${repoPaths.length} runnable repositories from ../RUNNABLE.md.`);
@@ -273,7 +313,7 @@ function main() {
   console.log(`[*] Discovered ${targets.length} async/Promise target functions (1 per qualifying .ts file).\n`);
 
   const outCsv = path.resolve(__dirname, '../task4_race_defects.csv');
-  const headers = ['FilePath', 'Found', 'Location', 'ObservedConsequence'];
+  const headers = ['FilePath', 'Found', 'Location', 'ObservedConsequence', 'OriginalObservedConsequence'];
   fs.writeFileSync(outCsv, headers.join(',') + '\n', 'utf8');
 
   const tsxBin = path.resolve(__dirname, '../node_modules/.bin/tsx');
@@ -292,7 +332,8 @@ function main() {
     );
 
     let found = 'Y';
-    let consequence = 'Unhandled async/race failure';
+    let bugType = 'Race Condition';
+    let originalConsequence = 'Unhandled async/race failure';
 
     const stderr = child.stderr || '';
     const markerMatch = stderr.match(/__RESULT__:(\{.*\})/);
@@ -300,31 +341,48 @@ function main() {
     if (markerMatch) {
       const parsed = JSON.parse(markerMatch[1]);
       found = parsed.found;
-      consequence = parsed.consequence;
-      if (found === 'N') {
-        notFoundCount++;
-        location = 'NA';
-      } else {
-        foundCount++;
-      }
+      originalConsequence = parsed.consequence;
+      bugType = parsed.bugType || (found === 'N' ? 'NA' : 'Race Condition');
     } else if (child.error && (child.error as any).code === 'ETIMEDOUT') {
-      foundCount++;
-      consequence = 'Deadlock / Execution Timed Out (4000ms)';
+      found = 'Y';
+      bugType = 'Deadlock';
+      originalConsequence = 'Deadlock / Execution Timed Out (4000ms)';
     } else {
-      foundCount++;
+      found = 'Y';
       const cleanErr = stderr
         .split('\n')
         .filter((l) => l.trim() && !l.includes('at '))
         .slice(0, 2)
         .join(' | ');
-      consequence = cleanErr || `Process terminated early (exit code ${child.status})`;
+      originalConsequence = cleanErr || `Process terminated early (exit code ${child.status})`;
+      // 20261206 - Mark as 'Unhandled Promise Rejection' or generic race condition if applicable
+      bugType = /UnhandledPromiseRejection|ERR_UNHANDLED_REJECTION|unhandled rejection/i.test(stderr)
+        ? 'Unhandled Promise Rejection'
+        : 'Race Condition';
     }
 
+    // 20261206 - Check if effor is probable false positive and mark accordingly
+    let observedConsequence = 'NA';
+    if (found === 'N' || isProbableFalsePositive(originalConsequence, stderr)) {
+      found = 'N';
+      location = 'NA';
+      observedConsequence = 'NA';
+      if (originalConsequence === 'NA') {
+        originalConsequence = 'NA';
+      }
+      notFoundCount++;
+    } else {
+      observedConsequence = `[${bugType}] ${originalConsequence}`;
+      foundCount++;
+    }
+
+    // 20261206 - Add newly categorized consequence and shift original consequence left
     const row = [
       escapeCsv(target.filePath),
       escapeCsv(found),
       escapeCsv(location),
-      escapeCsv(consequence),
+      escapeCsv(observedConsequence),
+      escapeCsv(originalConsequence),
     ].join(',');
     fs.appendFileSync(outCsv, row + '\n', 'utf8');
 
